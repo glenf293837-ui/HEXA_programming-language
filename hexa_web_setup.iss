@@ -76,7 +76,6 @@ begin
     LangZip := ExpandConstant('{tmp}\hexa-lang.zip');
     StdlibZip := ExpandConstant('{tmp}\hexa-stdlib.zip');
 
-    // Распаковка обоих архивов в папку установки (даже если внутри есть вложенная папка)
     PsCmd := '-NoProfile -Command "' +
       'Expand-Archive -Path ''' + LangZip + ''' -DestinationPath ''' + ExpandConstant('{tmp}\lang') + ''' -Force; ' +
       'Get-ChildItem -Path ''' + ExpandConstant('{tmp}\lang') + ''' -Recurse -File | ForEach-Object { Copy-Item $_.FullName -Destination ''' + AppDir + ''' -Force }; ' +
@@ -87,7 +86,6 @@ begin
 
     Exec('powershell.exe', PsCmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
-    // Добавление в PATH
     if WizardIsTaskSelected('addtopath') then begin
       if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 'Path', Path) then begin
         if Pos(AppDir, Path) = 0 then begin

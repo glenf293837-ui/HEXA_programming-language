@@ -1,0 +1,26 @@
+name: Build Web Installer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'hexa_web_setup.iss'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Скачать репозиторий
+        uses: actions/checkout@v4
+
+      - name: Собрать Web Installer через Inno Setup
+        uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+        with:
+          path: hexa_web_setup.iss
+
+      - name: Сохранить готовый .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hexa-2.1-WebInstaller
+          path: Output\Hexa_2.1_WebInstaller.exe

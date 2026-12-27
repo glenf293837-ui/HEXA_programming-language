@@ -1,98 +1,60 @@
+
 [Setup]
-AppName=Hexa 2.1 (Unversing Root)
+AppName=Hexa 2.1
 AppVersion=2.1
 DefaultDirName={autopf}\Hexa
-DefaultGroupName=Hexa 2.1
-OutputDir=Output
-OutputBaseFilename=Hexa_2.1_WebInstaller
-Compression=lzma2
-SolidCompression=yes
+OutputBaseFilename=Hexa_Setup
 PrivilegesRequired=admin
 ChangesEnvironment=yes
-
-[Languages]
-Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
-Name: "english"; MessagesFile: "compiler:Default.isl"
-
-[Tasks]
-Name: "addtopath"; Description: "Добавить Hexa в PATH (запуск из любой папки)"; GroupDescription: "Настройки:"
-Name: "assoc"; Description: "Открывать файлы .hexa двойным кликом"; GroupDescription: "Настройки:"
-
-[Icons]
-Name: "{group}\Hexa REPL"; Filename: "cmd.exe"; Parameters: "/k python ""{app}\hexa.py"""; WorkingDir: "{app}"
-Name: "{group}\Удалить Hexa 2.1"; Filename: "{uninstallexe}"
-
 [Registry]
-Root: HKCR; Subkey: ".hexa"; ValueType: string; ValueName: ""; ValueData: "UnversingRoot.HexaFile"; Flags: uninsdeletevalue; Tasks: assoc
-Root: HKCR; Subkey: "UnversingRoot.HexaFile"; ValueType: string; ValueName: ""; ValueData: "Hexa 2.1 Source File"; Flags: uninsdeletekey; Tasks: assoc
-Root: HKCR; Subkey: "UnversingRoot.HexaFile\shell\open\command"; ValueType: string; ValueName: ""; ValueData: "cmd.exe /k python """"{app}\hexa.py"""" """"%1"""""; Tasks: assoc
-
+Root: HKCR; Subkey: ".hexa"; ValueType: string; ValueData: "HexaFile"; Flags: uninsdeletevalue
+Root: HKCR; Subkey: "HexaFile\shell\open\command"; ValueType: string; ValueData: "cmd.exe /k python ""{app}\hexa.py"" ""%1"""; Flags: uninsdeletekey
 [Code]
 var
-  DownloadPage: TDownloadWizardPage;
-
-function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
+DownloadPage: TDownloadWizardPage;
+function OnProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
 begin
-  Result := True;
+Result := True;
 end;
-
 procedure InitializeWizard;
 begin
-  DownloadPage := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), @OnDownloadProgress);
+DownloadPage := CreateDownloadPage('Загрузка', 'Скачивание Hexa...', @OnProgress);
 end;
-
 function NextButtonClick(CurPageID: Integer): Boolean;
+var
+P, H, U, B: String;
 begin
-  Result := True;
-  if CurPageID = wpReady then begin
-    DownloadPage.Clear;
-    DownloadPage.Add('https://githubusercontent.com', 'hexa-lang.zip', '');
-    DownloadPage.Add('https://githubusercontent.com', 'hexa-stdlib.zip', '');
-    DownloadPage.Show;
-    try
-      try
-        DownloadPage.Download;
-      except
-        if DownloadPage.AbortedByUser then
-          Log('Отменено пользователем.')
-        else
-          SuppressibleMsgBox('Ошибка загрузки архивов с GitHub. Проверьте подключение к интернету.', mbCriticalError, MB_OK, IDOK);
-        Result := False;
-      end;
-    finally
-      DownloadPage.Hide;
-    end;
-  end;
+Result := True;
+if CurPageID = wpReady then begin
+P := 'https';
+H := 'raw' + '.githubusercontent' + '.com';
+U := '/glenf293837-ui/HEXA_programming-language/main/';
+B := P + '://' + H + U;
+DownloadPage.Clear;
+DownloadPage.Add(B + 'hexa-lang.zip', 'hexa-lang.zip', '');
+DownloadPage.Add(B + 'hexa-stdlib.zip', 'hexa-stdlib.zip', '');
+DownloadPage.Show;
+try
+DownloadPage.Download;
+except
+MsgBox('Ошибка загрузки с GitHub!', mbError, MB_OK);
+Result := False;
+end;
+DownloadPage.Hide;
+end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  LangZip, StdlibZip, AppDir, PsCmd, Path: String;
-  ResultCode: Integer;
+Z1, Z2, D, Cmd: String;
+Res: Integer;
 begin
-  if CurStep = ssPostInstall then begin
-    AppDir := ExpandConstant('{app}');
-    ForceDirectories(AppDir);
-    LangZip := ExpandConstant('{tmp}\hexa-lang.zip');
-    StdlibZip := ExpandConstant('{tmp}\hexa-stdlib.zip');
-
-    PsCmd := '-NoProfile -Command "' +
-      'Expand-Archive -Path ''' + LangZip + ''' -DestinationPath ''' + ExpandConstant('{tmp}\lang') + ''' -Force; ' +
-      'Get-ChildItem -Path ''' + ExpandConstant('{tmp}\lang') + ''' -Recurse -File | ForEach-Object { Copy-Item $_.FullName -Destination ''' + AppDir + ''' -Force }; ' +
-      'New-Item -ItemType Directory -Force -Path ''' + AppDir + '\lib'' | Out-Null; ' +
-      'Expand-Archive -Path ''' + StdlibZip + ''' -DestinationPath ''' + ExpandConstant('{tmp}\stdlib') + ''' -Force; ' +
-      'Get-ChildItem -Path ''' + ExpandConstant('{tmp}\stdlib') + ''' -Filter ''*.hexa'' -Recurse | ForEach-Object { Copy-Item $_.FullName -Destination ''' + AppDir + '\lib'' -Force }' +
-      '"';
-
-    Exec('powershell.exe', PsCmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-
-    if WizardIsTaskSelected('addtopath') then begin
-      if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 'Path', Path) then begin
-        if Pos(AppDir, Path) = 0 then begin
-          Path := Path + ';' + AppDir;
-          RegWriteStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 'Path', Path);
-        end;
-      end;
-    end;
-  end;
+if CurStep = ssPostInstall then begin
+D := ExpandConstant('{app}');
+ForceDirectories(D);
+Z1 := ExpandConstant('{tmp}\hexa-lang.zip');
+Z2 := ExpandConstant('{tmp}\hexa-stdlib.zip');
+Cmd := '-NoProfile -Command "Expand-Archive -Path ''' + Z1 + ''' -DestinationPath ''' + D + ''' -Force; Expand-Archive -Path ''' + Z2 + ''' -DestinationPath ''' + D + '\lib'' -Force"';
+Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, Res);
+end;
 end;

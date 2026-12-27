@@ -23,4 +23,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Hexa-2.1-WebInstaller
-          path: Output\Hexa_2.1_WebInstaller.exe
+          path: "**/*.exe"
